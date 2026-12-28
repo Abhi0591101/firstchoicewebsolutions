@@ -69,6 +69,83 @@ const setActiveLink = () => {
 window.addEventListener("scroll", setActiveLink, { passive: true });
 setActiveLink();
 
+const processGrid = document.getElementById("process-steps");
+const processSteps = processGrid ? [...processGrid.querySelectorAll(".process-step")] : [];
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let processManual = false;
+
+const setProcessActive = (index) => {
+  processManual = true;
+  processSteps.forEach((step, stepIndex) => {
+    step.classList.toggle("is-active", stepIndex === index);
+    step.classList.toggle("is-reached", stepIndex <= index);
+  });
+
+  const progress = processSteps.length <= 1 ? 1 : index / (processSteps.length - 1);
+  processGrid.style.setProperty("--process-progress", String(progress));
+};
+
+const updateProcessProgress = () => {
+  if (!processGrid || processManual) return;
+
+  const rect = processGrid.getBoundingClientRect();
+  const start = window.innerHeight * 0.82;
+  const end = window.innerHeight * 0.28;
+  const raw = (start - rect.top) / Math.max(start - end, 1);
+  const progress = Math.min(1, Math.max(0, raw));
+
+  processGrid.style.setProperty("--process-progress", String(progress));
+
+  const reached = progress <= 0 ? -1 : Math.min(processSteps.length - 1, Math.floor(progress * processSteps.length));
+  processSteps.forEach((step, index) => {
+    step.classList.toggle("is-reached", index <= reached);
+    step.classList.toggle("is-active", index === reached);
+  });
+};
+
+if (processGrid && processSteps.length) {
+  if (!reduceMotion) {
+    processGrid.classList.add("animate-ready");
+  }
+
+  const processObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          processGrid.classList.add("is-visible");
+        }
+      });
+    },
+    { threshold: 0.28 }
+  );
+
+  processObserver.observe(processGrid);
+
+  processSteps.forEach((step, index) => {
+    step.addEventListener("mouseenter", () => setProcessActive(index));
+    step.addEventListener("focus", () => setProcessActive(index));
+    step.addEventListener("click", () => setProcessActive(index));
+  });
+
+  processGrid.addEventListener("mouseleave", () => {
+    if (!processGrid.contains(document.activeElement)) {
+      processManual = false;
+      updateProcessProgress();
+    }
+  });
+
+  processGrid.addEventListener("focusout", (event) => {
+    if (!processGrid.contains(event.relatedTarget)) {
+      processManual = false;
+      updateProcessProgress();
+    }
+  });
+
+  window.addEventListener("scroll", updateProcessProgress, { passive: true });
+  window.addEventListener("resize", updateProcessProgress);
+  updateProcessProgress();
+}
+
 if (form) {
   const submitButton = form.querySelector('button[type="submit"]');
 
